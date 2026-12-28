@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ECG & Physiologie du Cardiomyocyte Ventriculaire (V2)</title>
+  <style>
+    :root {
+      --bg-main: #0f1216;
+      --bg-panel: #171b22;
+      --bg-panel-alt: #1e242e;
+      --border: #2a313e;
+      --text-main: #edf1f7;
+      --text-muted: #8c98ab;
+      --na: #00d2ff;
+      --ca: #ffb300;
+      --k: #ff4d8d;
+      --atp: #2ecc71;
+      --cursor: #ff4757;
+      --ecg: #2ed573;
+      --ap: #34ace0;
+      --tension: #ff793f;
+      --emd: #a55eea;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .mono { font-family: var(--mono); }
+
+    /* En-tête et contrôles */
+    .header-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .title-group h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .v2-tag {
+      font-size: 0.65rem;
+      background: rgba(0, 210, 255, 0.16);
+      color: var(--na);
+      border: 1px solid rgba(0, 210, 255, 0.4);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: var(--mono);
+    }
+
+    .title-group p {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .live-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .metric-pill {
+      background: #12161c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.74rem;
+      font-family: var(--mono);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 3px;
+    }
+
+    button {
+      background: #272e3a;
+      color: var(--text-main);
+      border: 1px solid #384254;
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover { background: #333c4c; }
+
+    button.active {
+      background: #00a8cc;
+      color: #081018;
+      border-color: #00d2ff;
+    }
+
+    button.filter-na.active { background: var(--na); color: #081018; border-color: var(--na); }
+    button.filter-ca.active { background: var(--ca); color: #1a1200; border-color: var(--ca); }
+    button.filter-k.active { background: var(--k); color: #fff; border-color: var(--k); }
+    button.filter-atp.active { background: var(--atp); color: #051b0e; border-color: var(--atp); }
+    button.ecg-btn.active { background: var(--ecg); color: #051b0e; border-color: var(--ecg); }
+
+    .speed-group {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: min(100%, 310px);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .speed-group input[type="range"] {
+      flex: 1;
+      min-width: 90px;
+      accent-color: var(--na);
+      cursor: pointer;
+    }
+
+    .speed-value {
+      min-width: 58px;
+      color: var(--na);
+      font: 700 0.76rem var(--mono);
+      text-align: right;
+    }
+
+    .speed-scale {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      margin-top: -6px;
+      color: var(--text-muted);
+      font: 0.62rem var(--mono);
+    }
+
+    .scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .scrubber-wrap input[type="range"] {
+      flex: 1;
+      height: 6px;
+      accent-color: var(--na);
+      cursor: pointer;
+    }
+
+    .time-badge {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: #12161c;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 8px;
+      min-width: 72px;
+      text-align: center;
+      color: var(--na);
+    }
+
+    /* Grille principale */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 1080px) {
+      .top-grid { grid-template-columns: 1fr; }
+      .speed-group { margin-left: 0; }
+      .divider { display: none; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    .panel-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .panel-sub {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 6px;
+      background: #12161b;
+    }
+
+    #cellCanvas { height: 325px; }
+    #tissueCanvas { height: 325px; }
+    #chartsCanvas { height: 335px; cursor: ew-resize; }
+
+    /* Bandeau de stœchiométrie des pompes */
+    .stoich-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .stoich-chip {
+      font-size: 0.71rem;
+      font-family: var(--mono);
+      background: #12161c;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 7px;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .stoich-chip.active-pump {
+      border-color: var(--atp);
+      color: #d9f7e6;
+      background: rgba(46, 204, 113, 0.12);
+    }
+
+    .stoich-chip.active-ca {
+      border-color: var(--ca);
+      color: #ffedc2;
+      background: rgba(255, 179, 0, 0.12);
+    }
+
+    /* Bandeau d'explication */
+    .explain-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--na);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .explain-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--na);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .explain-text {
+      font-size: 0.81rem;
+      color: #d6dde8;
+      line-height: 1.5;
+    }
+
+    .explain-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 2px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- En-tête & Contrôles -->
+  <header class="header-panel">
+    <div class="header-top">
+      <div class="title-group">
+        <h1>Couplage Excitation-Contraction & Genèse de l'ECG (DII) <span class="v2-tag">V2</span></h1>
+        <p>Flux ioniques membranaires, propagation dipolaire, délai électromécanique (EMD) et bruits du cœur B1 / B2</p>
+      </div>
+      <div class="live-metrics">
+        <span class="metric-pill" style="color:var(--ap)">Vm: <strong id="valVm">-90 mV</strong></span>
+        <span class="metric-pill" style="color:var(--ecg)">DII: <strong id="valEcg">0.00 mV</strong></span>
+        <span class="metric-pill" style="color:var(--ca)">[Ca²⁺]i: <strong id="valCa">4%</strong></span>
+        <span class="metric-pill" style="color:var(--tension)">Tension: <strong id="valTension">2%</strong></span>
+      </div>
+    </div>
+
+    <!-- Barre de contrôle Lecture / Phases / ECG / Vitesse -->
+    <div class="controls-bar">
+      <div class="btn-group">
+        <button id="stepBackBtn" title="Reculer de 1 ms">&lt; 1 ms</button>
+        <button id="playPauseBtn" class="active">Pause</button>
+        <button id="stepFwdBtn" title="Avancer de 1 ms">1 ms &gt;</button>
+      </div>
+      <div class="divider"></div>
+      <div class="btn-group" id="phaseBtnGroup">
+        <button data-phase="0">P0</button>
+        <button data-phase="1">P1</button>
+        <button data-phase="2">P2</button>
+        <button data-phase="3">P3</button>
+        <button data-phase="4">P4</button>
+      </div>
+      <div class="divider"></div>
+      <div class="btn-group" id="ecgBtnGroup">
+        <button class="ecg-btn" data-t="100">Onde P</button>
+        <button class="ecg-btn" data-t="160">PR</button>
+        <button class="ecg-btn" data-t="214">QRS</button>
+        <button class="ecg-btn" data-t="325">ST</button>
+        <button class="ecg-btn" data-t="465">Onde T</button>
+        <button class="ecg-btn" data-t="680">Diastole</button>
+      </div>
+      <div class="speed-group">
+        <label for="speedSlider">Vitesse</label>
+        <input id="speedSlider" type="range" min="0.01" max="0.50" step="0.01" value="0.08"
+               aria-label="Vitesse de lecture, de 0,01 à 0,50 fois la vitesse normale">
+        <output id="speedValue" class="speed-value" for="speedSlider">0,08×</output>
+      </div>
+    </div>
+
+    <div class="scrubber-wrap">
+      <input id="timeScrubber" type="range" min="0" max="850" step="1" value="214">
+      <span id="timeDisplay" class="time-badge">214 ms</span>
+    </div>
+  </header>
+
+  <!-- Échelle cellulaire & tissulaire -->
+  <section class="top-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="panel-title">1. Cardiomyocyte Ventriculaire</span>
+          <span class="panel-sub"> • Filtre des flux :</span>
+        </div>
+        <div class="btn-group" id="filterBtnGroup">
+          <button data-filter="all" class="active">Tous</button>
+          <button data-filter="na" class="filter-na">Na⁺</button>
+          <button data-filter="ca" class="filter-ca">Ca²⁺</button>
+          <button data-filter="k" class="filter-k">K⁺</button>
+          <button data-filter="atp" class="filter-atp">Pompes ATP</button>
+        </div>
+      </div>
+      <div class="canvas-container">
+        <canvas id="cellCanvas"></canvas>
+      </div>
+      <div class="stoich-bar">
+        <span id="chipNaK" class="stoich-chip">Na⁺/K⁺ ATPase : 3 Na⁺↑ / 2 K⁺↓ (1 ATP)</span>
+        <span id="chipNCX" class="stoich-chip">NCX : 3 Na⁺↓ / 1 Ca²⁺↑</span>
+        <span id="chipSERCA" class="stoich-chip">SERCA2a : 2 Ca²⁺ → RS (1 ATP)</span>
+        <span id="chipPMCA" class="stoich-chip">PMCA : 1 Ca²⁺↑ (1 ATP)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">2. Propagation Dipolaire & Dérivation DII</span>
+        <span class="panel-sub">Électrode (−) épaule droite → (+) pied gauche</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="tissueCanvas"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 graphiques synchronisés -->
+  <section class="panel">
+    <div class="panel-header">
+      <span class="panel-title">3. Tracés Synchronisés (Cliquer / glisser sur n'importe quel graphique pour inspecter)</span>
+      <span class="panel-sub">Zones annotées : Systole électrique (QT), Délai électromécanique (EMD), Systole mécanique, B1 / B2</span>
+    </div>
+    <div class="canvas-container">
+      <canvas id="chartsCanvas"></canvas>
+    </div>
+  </section>
+
+  <!-- Explication contextuelle -->
+  <section class="explain-panel" id="explainPanel">
+    <div class="explain-title">
+      <span id="explainTitle">Phase 0 — Dépolarisation rapide (QRS)</span>
+      <span id="explainMechBadge" class="mono" style="font-size:0.74rem; color:var(--ca);">Systole</span>
+    </div>
+    <div class="explain-text" id="explainText"></div>
+    <div class="explain-meta" id="explainMeta"></div>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const CYCLE_MS = 850;
+      const colors = {
+        bg: "#12161b",
+        grid: "#202632",
+        text: "#edf1f7",
+        muted: "#8c98ab",
+        na: "#00d2ff",
+        ca: "#ffb300",
+        k: "#ff4d8d",
+        atp: "#2ecc71",
+        cursor: "#ff4757",
+        ap: "#34ace0",
+        ecg: "#2ed573",
+        tension: "#ff793f",
+        emd: "#a55eea",
+        caTrace: "rgba(255, 179, 0, 0.9)"
+      };
+
+      // État global
+      let currentTime = 214;
+      let isPlaying = true;
+      // Vitesse exprimée en fraction de la vitesse normale.
+      // 0,01× permet de ralentir fortement l'observation des flux ioniques.
+      let speed = 0.08;
+      let activeFilter = "all"; // 'all', 'na', 'ca', 'k', 'atp'
+      let lastFrameTs = performance.now();
+      let isDraggingChart = false;
+
+      // Éléments DOM
+      const playPauseBtn = document.getElementById("playPauseBtn");
+      const stepBackBtn = document.getElementById("stepBackBtn");
+      const stepFwdBtn = document.getElementById("stepFwdBtn");
+      const timeScrubber = document.getElementById("timeScrubber");
+      const timeDisplay = document.getElementById("timeDisplay");
+      const valVm = document.getElementById("valVm");
+      const valEcg = document.getElementById("valEcg");
+      const valCa = document.getElementById("valCa");
+      const valTension = document.getElementById("valTension");
+      const explainTitle = document.getElementById("explainTitle");
+      const explainMechBadge = document.getElementById("explainMechBadge");
+      const explainText = document.getElementById("explainText");
+      const explainMeta = document.getElementById("explainMeta");
+      const chipNaK = document.getElementById("chipNaK");
+      const chipNCX = document.getElementById("chipNCX");
+      const chipSERCA = document.getElementById("chipSERCA");
+      const chipPMCA = document.getElementById("chipPMCA");
+
+      const phaseButtons = document.querySelectorAll("#phaseBtnGroup button");
+      const ecgButtons = document.querySelectorAll("#ecgBtnGroup button");
+      const speedSlider = document.getElementById("speedSlider");
+      const speedValue = document.getElementById("speedValue");
+      const filterButtons = document.querySelectorAll("#filterBtnGroup button");
+
+      const cellCanvas = document.getElementById("cellCanvas");
+      const tissueCanvas = document.getElementById("tissueCanvas");
+      const chartsCanvas = document.getElementById("chartsCanvas");
+      const cellCtx = cellCanvas.getContext("2d");
+      const tissueCtx = tissueCanvas.getContext("2d");
+      const chartsCtx = chartsCanvas.getContext("2d");
+
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+      function gaussian(x, mu, sigma, amp) { return amp * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2)); }
+
+      // Modèle physiologique synchronisé (0 à 850 ms)
+      function getPhysiology(t) {
+        const tm = ((t % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+
+        // 1. Potentiel d'action ventriculaire (mV)
+        let vm = -90;
+        if (tm < 208) {
+          vm = -90;
+        } else if (tm < 220) {
+          const u = (tm - 208) / 12;
+          vm = -90 + 120 * (1 - Math.pow(1 - u, 3));
+        } else if (tm < 245) {
+          const u = (tm - 220) / 25;
+          vm = 30 - 22 * Math.sin(u * Math.PI * 0.5);
+        } else if (tm < 405) {
+          const u = (tm - 245) / 160;
+          vm = 8 - 18 * Math.pow(u, 1.4);
+        } else if (tm < 515) {
+          const u = (tm - 405) / 110;
+          vm = -10 - 80 * (0.5 - 0.5 * Math.cos(u * Math.PI));
+        } else {
+          vm = -90;
+        }
+
+        // 2. ECG DII (P, Q, R, S, T)
+        const pWave = gaussian(tm, 100, 17, 0.16);
+        const qWave = gaussian(tm, 200, 5.2, -0.14);
+        const rWave = gaussian(tm, 214, 7.2, 1.15);
+        const sWave = gaussian(tm, 229, 6.0, -0.24);
+        const tWave = gaussian(tm, 465, 29, 0.34);
+        const ecg = pWave + qWave + rWave + sWave + tWave;
+
+        // 3. [Ca2+] cytosolique (0 à 1) : CICR après la phase 0
+        let ca = 0.04;
+        if (tm >= 216 && tm < 310) {
+          const u = (tm - 216) / 94;
+          ca = 0.04 + 0.94 * (1 - Math.pow(1 - u, 2.5));
+        } else if (tm >= 310 && tm < 610) {
+          const u = (tm - 310) / 300;
+          ca = 0.04 + 0.94 * Math.exp(-3.1 * u);
+        }
+        ca = clamp(ca, 0.04, 1);
+
+        // 4. Tension mécanique (0 à 1) : délai électromécanique EMD ~36 ms après début QRS (200 -> 236 ms)
+        let tension = 0.02;
+        if (tm >= 236 && tm < 365) {
+          const u = (tm - 236) / 129;
+          tension = 0.02 + 0.95 * Math.sin(u * Math.PI * 0.5);
+        } else if (tm >= 365 && tm < 660) {
+          const u = (tm - 365) / 295;
+          tension = 0.02 + 0.95 * Math.pow(Math.cos(u * Math.PI * 0.5), 1.65);
+        }
+        tension = clamp(tension, 0.02, 1);
+
+        // 5. Phase du PA
+        let phase = 4;
+        let phaseName = "Phase 4 — Repos";
+        if (tm >= 208 && tm < 220) { phase = 0; phaseName = "Phase 0 — Dépolarisation rapide"; }
+        else if (tm >= 220 && tm < 245) { phase = 1; phaseName = "Phase 1 — Repolarisation précoce"; }
+        else if (tm >= 245 && tm < 405) { phase = 2; phaseName = "Phase 2 — Plateau calcique"; }
+        else if (tm >= 405 && tm < 515) { phase = 3; phaseName = "Phase 3 — Repolarisation rapide"; }
+
+        // Événement ECG courant
+        let ecgEvent = "diastole";
+        if (tm >= 70 && tm < 130) ecgEvent = "p";
+        else if (tm >= 130 && tm < 195) ecgEvent = "pr";
+        else if (tm >= 195 && tm < 240) ecgEvent = "qrs";
+        else if (tm >= 240 && tm < 405) ecgEvent = "st";
+        else if (tm >= 405 && tm < 525) ecgEvent = "t";
+
+        // Activités des canaux et pompes (0 à 1)
+        const iNa = phase === 0 ? 1 : (tm >= 204 && tm < 208 ? 0.55 : 0);
+        const iTo = phase === 1 ? 1 : 0;
+        const iCaL = phase === 2 ? 0.95 : (phase === 1 ? 0.3 : 0);
+        const ryr2 = (tm >= 218 && tm < 340) ? 1 : (phase === 2 ? 0.45 : 0);
+        const iKrKs = phase === 3 ? 1 : (phase === 2 ? 0.35 : 0);
+        const iK1 = phase === 4 ? 0.95 : (phase === 3 && tm > 465 ? 0.55 : 0.05);
+        const naK = phase === 4 ? 1 : 0.45;
+        const ncx = (phase === 3 || (phase === 4 && tm < 680)) ? 0.95 : 0.2;
+        const pmca = (phase === 3 || (phase === 4 && tm < 680)) ? 0.85 : 0.2;
+        const serca = (phase === 3 || (phase === 4 && tm < 660)) ? 1 : (phase === 2 && tm > 320 ? 0.45 : 0.15);
+
+        // Dipôle électrique DII
+        let dipole = 0;
+        if (tm >= 198 && tm < 236) dipole = clamp(ecg / 1.15, -0.4, 1);
+        else if (tm >= 405 && tm < 525) dipole = clamp(tWave / 0.36, 0, 0.72);
+        else if (tm >= 70 && tm < 130) dipole = clamp(pWave / 0.2, 0, 0.32);
+
+        // État mécanique
+        let mechState = "Diastole (Relaxation)";
+        if (tm >= 200 && tm < 236) mechState = "Délai électromécanique (EMD)";
+        else if (tm >= 236 && tm < 365) mechState = "Systole (Contraction active • B1)";
+        else if (tm >= 365 && tm < 525) mechState = "Systole tardive / Relaxation (B2)";
+        else if (tm >= 525 && tm < 650) mechState = "Diastole (Relaxation active)";
+
+        return {
+          t: tm, vm, ecg, ca, tension, phase, phaseName, ecgEvent, mechState, dipole,
+          channels: { iNa, iTo, iCaL, ryr2, iKrKs, iK1, naK, ncx, pmca, serca }
+        };
+      }
+
+      function matchesFilter(tags) {
+        if (activeFilter === "all") return true;
+        return tags.includes(activeFilter);
+      }
+
+      function resizeCanvas(canvas, ctx) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w: rect.width, h: rect.height };
+      }
+
+      function drawMovingIons(ctx, x, yStart, yEnd, color, count, activity, phaseOffset, speedFactor, dimmed) {
+        if (activity <= 0.08 || dimmed) return;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 7;
+        const tSec = performance.now() / 1000;
+        for (let i = 0; i < count; i++) {
+          const prog = (tSec * speedFactor + i / count + phaseOffset) % 1;
+          const y = yStart + (yEnd - yStart) * prog;
+          const jitter = Math.sin(prog * Math.PI * 2 + i * 2.1) * 3;
+          ctx.globalAlpha = Math.sin(prog * Math.PI) * Math.min(1, activity + 0.15);
+          ctx.beginPath();
+          ctx.arc(x + jitter, y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawChannel(ctx, x, memY, memH, color, label, sublabel, isOpen, isPump, tags) {
+        const w = isPump ? 40 : 26;
+        const half = w / 2;
+        const dimmed = !matchesFilter(tags);
+        ctx.save();
+        ctx.globalAlpha = dimmed ? 0.2 : 1;
+
+        ctx.fillStyle = isPump ? "#192822" : "#1e2430";
+        ctx.strokeStyle = isOpen ? color : "#454f61";
+        ctx.lineWidth = isOpen ? 2.2 : 1.4;
+
+        if (isPump) {
+          ctx.beginPath();
+          ctx.roundRect(x - half, memY - 6, w, memH + 12, 8);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.roundRect(x - half, memY - 5, 8, memH + 10, 3);
+          ctx.roundRect(x + half - 8, memY - 5, 8, memH + 10, 3);
+          ctx.fill();
+          ctx.stroke();
+          if (!isOpen) {
+            ctx.fillStyle = "#5d687d";
+            ctx.fillRect(x - half + 6, memY + memH / 2 - 2.5, w - 12, 5);
+          } else {
+            ctx.fillStyle = color;
+            ctx.globalAlpha = dimmed ? 0.05 : 0.24;
+            ctx.fillRect(x - half + 7, memY - 4, w - 14, memH + 8);
+            ctx.globalAlpha = dimmed ? 0.2 : 1;
+          }
+        }
+
+        ctx.fillStyle = isOpen ? colors.text : colors.muted;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, x, memY - 14);
+        ctx.fillStyle = isOpen ? color : "#6b7689";
+        ctx.font = "9px sans-serif";
+        ctx.fillText(sublabel, x, memY + memH + 17);
+        ctx.restore();
+      }
+
+      // 1. DESSIN ÉCHELLE CELLULAIRE
+      function renderCell(p) {
+        const { w, h } = resizeCanvas(cellCanvas, cellCtx);
+        const ctx = cellCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const memY = 72;
+        const memH = 28;
+        const ch = p.channels;
+
+        // Extracellulaire / Cytosol
+        ctx.fillStyle = "#161b23";
+        ctx.fillRect(0, 0, w, memY);
+        ctx.fillStyle = "#11151b";
+        ctx.fillRect(0, memY + memH, w, h - memY - memH);
+
+        ctx.fillStyle = colors.muted;
+        ctx.font = "bold 9.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("MILIEU EXTRACELLULAIRE (Na⁺, Ca²⁺ élevés)", 12, 15);
+        ctx.fillText("CYTOSOL (K⁺ élevé)", 12, memY + memH + 32);
+
+        // Bicouche lipidique
+        ctx.fillStyle = "#242b38";
+        ctx.fillRect(0, memY, w, memH);
+        ctx.strokeStyle = "#48546b";
+        ctx.lineWidth = 1.4;
+        for (let lx = 6; lx < w; lx += 11) {
+          ctx.beginPath();
+          ctx.arc(lx, memY + 3, 2.3, 0, Math.PI * 2);
+          ctx.arc(lx, memY + memH - 3, 2.3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const xs = [0.09, 0.21, 0.34, 0.47, 0.61, 0.76, 0.90].map(f => w * f);
+
+        // Canaux et pompes avec filtrage
+        drawChannel(ctx, xs[0], memY, memH, colors.na, "I_Na", "Na⁺ ↓", ch.iNa > 0.2, false, ["na"]);
+        drawMovingIons(ctx, xs[0], memY - 22, memY + memH + 22, colors.na, 3, ch.iNa, 0.1, 1.4, !matchesFilter(["na"]));
+
+        drawChannel(ctx, xs[1], memY, memH, colors.k, "I_to", "K⁺ ↑", ch.iTo > 0.2, false, ["k"]);
+        drawMovingIons(ctx, xs[1], memY + memH + 20, memY - 22, colors.k, 2, ch.iTo, 0.3, 1.2, !matchesFilter(["k"]));
+
+        drawChannel(ctx, xs[2], memY, memH, colors.ca, "I_Ca,L", "Ca²⁺ ↓", ch.iCaL > 0.2, false, ["ca"]);
+        drawMovingIons(ctx, xs[2], memY - 22, memY + memH + 45, colors.ca, 3, ch.iCaL, 0.2, 0.95, !matchesFilter(["ca"]));
+
+        drawChannel(ctx, xs[3], memY, memH, colors.k, "I_Kr/Ks/K1", "K⁺ ↑", (ch.iKrKs > 0.2 || ch.iK1 > 0.2), false, ["k"]);
+        drawMovingIons(ctx, xs[3], memY + memH + 22, memY - 22, colors.k, 3, Math.max(ch.iKrKs, ch.iK1 * 0.6), 0.5, 0.9, !matchesFilter(["k"]));
+
+        drawChannel(ctx, xs[4], memY, memH, colors.atp, "Na⁺/K⁺", "3Na↑ 2K↓", ch.naK > 0.5, true, ["na", "k", "atp"]);
+        drawMovingIons(ctx, xs[4] - 7, memY + memH + 18, memY - 18, colors.na, 2, ch.naK * 0.85, 0.0, 0.7, !matchesFilter(["na", "atp"]));
+        drawMovingIons(ctx, xs[4] + 7, memY - 18, memY + memH + 18, colors.k, 2, ch.naK * 0.85, 0.4, 0.7, !matchesFilter(["k", "atp"]));
+
+        drawChannel(ctx, xs[5], memY, memH, colors.ca, "NCX", "1Ca↑ 3Na↓", ch.ncx > 0.4, true, ["na", "ca"]);
+        drawMovingIons(ctx, xs[5] - 7, memY + memH + 18, memY - 18, colors.ca, 2, ch.ncx, 0.2, 0.8, !matchesFilter(["ca"]));
+        drawMovingIons(ctx, xs[5] + 7, memY - 18, memY + memH + 18, colors.na, 2, ch.ncx, 0.6, 0.8, !matchesFilter(["na"]));
+
+        drawChannel(ctx, xs[6], memY, memH, colors.atp, "PMCA", "Ca²⁺↑ ATP", ch.pmca > 0.4, true, ["ca", "atp"]);
+        drawMovingIons(ctx, xs[6], memY + memH + 18, memY - 18, colors.ca, 2, ch.pmca, 0.1, 0.75, !matchesFilter(["ca", "atp"]));
+
+        // Réticulum sarcoplasmique (RS)
+        const srX = 16;
+        const srY = 158;
+        const srW = w * 0.42;
+        const srH = 68;
+        const srDim = !matchesFilter(["ca", "atp"]);
+        ctx.save();
+        ctx.globalAlpha = srDim ? 0.25 : 1;
+        ctx.fillStyle = "rgba(255, 179, 0, 0.08)";
+        ctx.strokeStyle = "#b5851f";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(srX, srY, srW, srH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = colors.ca;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("Réticulum Sarcoplasmique (stock Ca²⁺)", srX + 10, srY + 17);
+
+        // RyR2
+        const ryrX = srX + srW * 0.30;
+        ctx.fillStyle = ch.ryr2 > 0.3 ? colors.ca : "#4f596b";
+        ctx.fillRect(ryrX - 18, srY + srH - 6, 36, 12);
+        ctx.fillStyle = colors.text;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("RyR2 (CICR)", ryrX, srY + srH - 12);
+        drawMovingIons(ctx, ryrX, srY + srH, srY + srH + 42, colors.ca, 3, ch.ryr2, 0.15, 1.1, !matchesFilter(["ca"]));
+
+        // SERCA2a
+        const sercaX = srX + srW * 0.74;
+        ctx.fillStyle = ch.serca > 0.4 ? colors.atp : "#3b4c45";
+        ctx.fillRect(sercaX - 20, srY + srH - 6, 40, 12);
+        ctx.fillStyle = colors.text;
+        ctx.fillText("SERCA2a", sercaX, srY + srH - 12);
+        drawMovingIons(ctx, sercaX, srY + srH + 42, srY + srH, colors.ca, 3, ch.serca, 0.4, 0.9, !matchesFilter(["ca", "atp"]));
+        ctx.restore();
+
+        // Sarcomère + Troponine C
+        const sarX = w * 0.49;
+        const sarW = w * 0.48;
+        const sarY = 160;
+        const sarH = 104;
+        const shorten = p.tension * 0.24 * sarW;
+        const zLeft = sarX + shorten / 2;
+        const zRight = sarX + sarW - shorten / 2;
+
+        ctx.save();
+        ctx.fillStyle = "#161b23";
+        ctx.strokeStyle = "#2d3544";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(sarX - 6, sarY - 6, sarW + 12, sarH + 16, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = colors.muted;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("Sarcomère (Actine / Myosine)", sarX + 2, sarY + 9);
+        ctx.fillStyle = p.tension > 0.25 ? colors.tension : colors.muted;
+        ctx.font = "bold 10px monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(Math.round(p.tension * 100) + "%", sarX + sarW - 2, sarY + 9);
+
+        // Lignes Z
+        ctx.strokeStyle = "#edf1f7";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(zLeft, sarY + 22);
+        ctx.lineTo(zLeft, sarY + sarH - 8);
+        ctx.moveTo(zRight, sarY + 22);
+        ctx.lineTo(zRight, sarY + sarH - 8);
+        ctx.stroke();
+
+        // Actine
+        ctx.strokeStyle = "#34ace0";
+        ctx.lineWidth = 3;
+        const rows = [sarY + 32, sarY + 58, sarY + 84];
+        const actinLen = (zRight - zLeft) * 0.37;
+        rows.forEach(ry => {
+          ctx.beginPath();
+          ctx.moveTo(zLeft, ry);
+          ctx.lineTo(zLeft + actinLen, ry);
+          ctx.moveTo(zRight, ry);
+          ctx.lineTo(zRight - actinLen, ry);
+          ctx.stroke();
+
+          // Billes Troponine C liées au Ca2+ quand p.ca > 0.25
+          if (p.ca > 0.22) {
+            ctx.fillStyle = colors.ca;
+            ctx.globalAlpha = clamp((p.ca - 0.15) * 1.2, 0.2, 1);
+            ctx.beginPath();
+            ctx.arc(zLeft + actinLen * 0.68, ry, 2.8, 0, Math.PI * 2);
+            ctx.arc(zRight - actinLen * 0.68, ry, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        });
+
+        // Myosine
+        ctx.strokeStyle = p.tension > 0.25 ? colors.tension : "#a65e3d";
+        ctx.lineWidth = 6;
+        const mid = (zLeft + zRight) / 2;
+        const myoHalf = sarW * 0.24;
+        [sarY + 45, sarY + 71].forEach(ry => {
+          ctx.beginPath();
+          ctx.moveTo(mid - myoHalf, ry);
+          ctx.lineTo(mid + myoHalf, ry);
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = p.ca > 0.25 ? colors.ca : colors.muted;
+        ctx.font = "9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(p.ca > 0.25 ? "Ca²⁺ lié à la Troponine C → ponts actine-myosine actifs" : "Troponine libre → sites masqués (relaxation)", sarX + sarW / 2, sarY + sarH + 5);
+
+        // Barre [Ca2+] cytosolique
+        const barX = 16;
+        const barY = h - 20;
+        const barW = w - 32;
+        ctx.fillStyle = "#202632";
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = colors.ca;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW * p.ca, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = colors.muted;
+        ctx.font = "9.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("[Ca²⁺] cytosolique libre", barX, barY - 4);
+        ctx.restore();
+      }
+
+      // 2. DESSIN ÉCHELLE TISSULAIRE & DÉRIVATION DII
+      function renderTissue(p) {
+        const { w, h } = resizeCanvas(tissueCanvas, tissueCtx);
+        const ctx = tissueCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        // Électrode (-) épaule droite à gauche, (+) pied gauche à droite
+        const padX = 48;
+        const stripY = 104;
+        const stripW = w - padX * 2;
+        const stripH = 58;
+        const cells = 7;
+        const cellW = stripW / cells;
+
+        // Légendes Endo / Épi
+        ctx.fillStyle = colors.muted;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("ENDOCARDE", padX, stripY - 12);
+        ctx.textAlign = "right";
+        ctx.fillText("ÉPICARDE", padX + stripW, stripY - 12);
+
+        // Électrode (-)
+        const eNegX = 22;
+        const eY = stripY + stripH / 2;
+        ctx.fillStyle = "#261b20";
+        ctx.strokeStyle = "#ff6b81";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(eNegX, eY, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff6b81";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("−", eNegX, eY + 4.5);
+        ctx.font = "8.5px sans-serif";
+        ctx.fillText("Ép. D", eNegX, eY + 25);
+
+        // Électrode (+)
+        const ePosX = w - 22;
+        ctx.fillStyle = "#192622";
+        ctx.strokeStyle = colors.ecg;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ePosX, eY, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = colors.ecg;
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText("+", ePosX, eY + 4.5);
+        ctx.font = "8.5px sans-serif";
+        ctx.fillText("DII (+)", ePosX, eY + 25);
+
+        // Propagation
+        let depolProg = -1;
+        let repolProg = -1;
+        if (p.t >= 198 && p.t < 245) depolProg = (p.t - 198) / 36; // endo -> épi
+        else if (p.t >= 245 && p.t < 405) depolProg = 1.5;
+        else if (p.t >= 405 && p.t < 520) repolProg = (p.t - 405) / 110; // épi -> endo
+
+        for (let i = 0; i < cells; i++) {
+          const cx = padX + i * cellW;
+          const pos = (i + 0.5) / cells;
+          let isDepol = false;
+          if (depolProg >= 0 && depolProg <= 1.5) isDepol = pos <= depolProg;
+          else if (repolProg >= 0 && repolProg <= 1.0) isDepol = pos <= (1 - repolProg);
+
+          ctx.fillStyle = isDepol ? "rgba(255, 71, 87, 0.28)" : "rgba(46, 213, 115, 0.14)";
+          ctx.strokeStyle = isDepol ? "#ff6b81" : "#3a4558";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(cx + 2, stripY, cellW - 4, stripH, 7);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = "bold 12px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = isDepol ? "#ff6b81" : "#2ed573";
+          ctx.fillText(isDepol ? "−" : "+", cx + cellW / 2, stripY + 19);
+          ctx.fillStyle = isDepol ? "#2ed573" : "#ff6b81";
+          ctx.fillText(isDepol ? "+" : "−", cx + cellW / 2, stripY + stripH - 10);
+        }
+
+        // Flèche du vecteur dipôle instantané
+        const arrowY = stripY + stripH + 46;
+        const center = w / 2;
+        const maxLen = w * 0.34;
+        const len = p.dipole * maxLen;
+
+        ctx.strokeStyle = "#2c3442";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(center - maxLen, arrowY);
+        ctx.lineTo(center + maxLen, arrowY);
+        ctx.stroke();
+
+        ctx.fillStyle = colors.muted;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Vecteur dipôle électrique (axe − → + de DII)", center, arrowY - 18);
+
+        if (Math.abs(len) > 6) {
+          const dir = len >= 0 ? 1 : -1;
+          ctx.strokeStyle = len >= 0 ? colors.ecg : "#ff6b81";
+          ctx.fillStyle = len >= 0 ? colors.ecg : "#ff6b81";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(center - len * 0.5, arrowY);
+          ctx.lineTo(center + len * 0.5, arrowY);
+          ctx.stroke();
+
+          const tipX = center + len * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(tipX + dir * 10, arrowY);
+          ctx.lineTo(tipX - dir * 4, arrowY - 8);
+          ctx.lineTo(tipX - dir * 4, arrowY + 8);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = colors.muted;
+          ctx.font = "10.5px sans-serif";
+          ctx.fillText("Dipôle nul (ligne isoélectrique)", center, arrowY + 18);
+        }
+
+        // Encadré explicatif dynamique
+        const boxY = h - 78;
+        ctx.fillStyle = "#181d26";
+        ctx.strokeStyle = "#2d3544";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(14, boxY, w - 28, 64, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        let title = "Ligne isoélectrique : aucun gradient";
+        let line1 = "Toutes les cellules ont le même potentiel (−90 mV au repos).";
+        let line2 = "Résultat sur l'ECG DII : tracé plat.";
+        if (p.ecgEvent === "p") {
+          title = "Onde P : dépolarisation auriculaire";
+          line1 = "L'influx part du nœud sinusal et dépolarise les oreillettes vers (+).";
+          line2 = "En amont du ventricule → petite déflexion positive.";
+        } else if (p.ecgEvent === "pr") {
+          title = "Segment PR : délai nodal AV";
+          line1 = "Conduction ralentie dans le nœud auriculo-ventriculaire.";
+          line2 = "Permet aux oreillettes de finir de remplir les ventricules.";
+        } else if (p.ecgEvent === "qrs") {
+          title = "QRS positif : dépolarisation Endo → Épi";
+          line1 = "Le front (+) se dirige vers l'électrode positive DII (pied gauche).";
+          line2 = "Déflexion positive rapide et ample.";
+        } else if (p.ecgEvent === "st") {
+          title = "Segment ST isoélectrique : plateau (Phase 2)";
+          line1 = "Tout le ventricule est simultanément dépolarisé (~0 mV).";
+          line2 = "Pas de différence de potentiel entre endo et épi → plat.";
+        } else if (p.ecgEvent === "t") {
+          title = "Onde T positive : repolarisation Épi → Endo";
+          line1 = "L'épicarde se repolarise avant l'endocarde (sens inverse!).";
+          line2 = "Signe inversé + sens inversé = vecteur vers (+) → onde positive.";
+        }
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = colors.ecg;
+        ctx.font = "bold 10.5px sans-serif";
+        ctx.fillText(title, 24, boxY + 20);
+        ctx.fillStyle = "#d0d8e4";
+        ctx.font = "10px sans-serif";
+        ctx.fillText(line1, 24, boxY + 37);
+        ctx.fillStyle = colors.muted;
+        ctx.fillText(line2, 24, boxY + 52);
+      }
+
+      // 3. DESSIN DES 3 GRAPHIQUES SYNCHRONISÉS
+      function renderCharts(p) {
+        const { w, h } = resizeCanvas(chartsCanvas, chartsCtx);
+        const ctx = chartsCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 56;
+        const padR = 18;
+        const plotW = w - padL - padR;
+        const topBand = 24;
+        const rowH = (h - topBand - 18) / 3;
+        const xOf = t => padL + (t / CYCLE_MS) * plotW;
+
+        // Bandeau supérieur des zones cliniques (QT, EMD, Systole méca, Diastole)
+        const zones = [
+          { a: 200, b: 515, label: "Systole électrique (QT ~315 ms)", col: "rgba(46, 213, 115, 0.16)", textCol: colors.ecg, y: 4 },
+          { a: 200, b: 236, label: "EMD", col: "rgba(165, 94, 234, 0.32)", textCol: "#d3a8ff", y: 4 },
+          { a: 236, b: 525, label: "Systole mécanique", col: "rgba(255, 121, 63, 0.18)", textCol: colors.tension, y: 14 },
+          { a: 525, b: 840, label: "Diastole / Relaxation", col: "rgba(52, 172, 224, 0.10)", textCol: colors.ap, y: 4 }
+        ];
+
+        // Fond vertical léger pour EMD et QT
+        ctx.fillStyle = "rgba(165, 94, 234, 0.13)";
+        ctx.fillRect(xOf(200), topBand, xOf(236) - xOf(200), h - topBand - 18);
+        ctx.fillStyle = "rgba(255, 121, 63, 0.05)";
+        ctx.fillRect(xOf(236), topBand, xOf(525) - xOf(236), h - topBand - 18);
+
+        zones.forEach(z => {
+          ctx.fillStyle = z.col;
+          ctx.fillRect(xOf(z.a), z.y, xOf(z.b) - xOf(z.a), 10);
+          ctx.fillStyle = z.textCol;
+          ctx.font = "bold 8.8px sans-serif";
+          ctx.textAlign = "center";
+          const midX = (xOf(z.a) + xOf(z.b)) / 2;
+          ctx.fillText(z.label, midX, z.y + 8.5);
+        });
+
+        // Grille verticale
+        ctx.strokeStyle = colors.grid;
+        ctx.lineWidth = 1;
+        for (let t = 0; t <= CYCLE_MS; t += 100) {
+          const x = xOf(t);
+          ctx.beginPath();
+          ctx.moveTo(x, topBand);
+          ctx.lineTo(x, h - 18);
+          ctx.stroke();
+          ctx.fillStyle = colors.muted;
+          ctx.font = "9.5px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(t + " ms", x, h - 4);
+        }
+
+        function drawBand(idx, title, color, unitTop, unitBot) {
+          const y0 = topBand + idx * rowH;
+          const bh = rowH - 8;
+          ctx.strokeStyle = "#2b3240";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(padL, y0, plotW, bh);
+          ctx.fillStyle = color;
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(title, padL + 8, y0 + 13);
+          ctx.fillStyle = colors.muted;
+          ctx.font = "9px monospace";
+          ctx.textAlign = "right";
+          ctx.fillText(unitTop, padL - 6, y0 + 10);
+          ctx.fillText(unitBot, padL - 6, y0 + bh - 2);
+          return { y0, bh };
+        }
+
+        // Bande 1 : Potentiel d'action
+        const b1 = drawBand(0, "Potentiel d'action ventriculaire (mV)", colors.ap, "+30", "-90");
+        ctx.strokeStyle = colors.ap;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let t = 0; t <= CYCLE_MS; t += 2) {
+          const pt = getPhysiology(t);
+          const x = xOf(t);
+          const y = b1.y0 + b1.bh - ((pt.vm + 95) / 135) * b1.bh;
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = colors.text;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("P0", xOf(214), b1.y0 + 23);
+        ctx.fillText("P1", xOf(234), b1.y0 + 23);
+        ctx.fillText("P2 (Plateau)", xOf(325), b1.y0 + 23);
+        ctx.fillText("P3", xOf(460), b1.y0 + 23);
+        ctx.fillText("P4 (Repos)", xOf(690), b1.y0 + b1.bh - 13);
+
+        // Bande 2 : ECG DII
+        const b2 = drawBand(1, "ECG — Dérivation DII (mV)", colors.ecg, "+1.2", "-0.3");
+        ctx.strokeStyle = colors.ecg;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let t = 0; t <= CYCLE_MS; t += 2) {
+          const pt = getPhysiology(t);
+          const x = xOf(t);
+          const y = b2.y0 + b2.bh - ((pt.ecg + 0.35) / 1.65) * b2.bh;
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = colors.ecg;
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("P", xOf(100), b2.y0 + b2.bh * 0.54);
+        ctx.fillText("PR", xOf(160), b2.y0 + b2.bh * 0.68);
+        ctx.fillText("QRS", xOf(214), b2.y0 + 18);
+        ctx.fillText("ST", xOf(325), b2.y0 + b2.bh * 0.68);
+        ctx.fillText("T", xOf(465), b2.y0 + b2.bh * 0.36);
+
+        // Bande 3 : Tension mécanique & [Ca2+] cytosolique + B1 / B2
+        const b3 = drawBand(2, "Tension mécanique (—) & [Ca²⁺] cytosolique (--)", colors.tension, "100%", "0%");
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = colors.caTrace;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        for (let t = 0; t <= CYCLE_MS; t += 2) {
+          const pt = getPhysiology(t);
+          const x = xOf(t);
+          const y = b3.y0 + b3.bh - (pt.ca * 0.86 + 0.06) * b3.bh;
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = colors.tension;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let t = 0; t <= CYCLE_MS; t += 2) {
+          const pt = getPhysiology(t);
+          const x = xOf(t);
+          const y = b3.y0 + b3.bh - (pt.tension * 0.86 + 0.06) * b3.bh;
+          if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Marqueurs discrets B1 et B2 (fermeture des valves)
+        [{ t: 236, label: "B1 (valves AV)" }, { t: 525, label: "B2 (sigmoïdes)" }].forEach(b => {
+          const bx = xOf(b.t);
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+          ctx.beginPath();
+          ctx.moveTo(bx, b3.y0);
+          ctx.lineTo(bx, b3.y0 + b3.bh);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#edf1f7";
+          ctx.font = "bold 9px monospace";
+          ctx.textAlign = "left";
+          ctx.fillText(b.label, bx + 4, b3.y0 + b3.bh - 6);
+          ctx.restore();
+        });
+
+        // Curseur vertical commun
+        const cx = xOf(p.t);
+        ctx.strokeStyle = colors.cursor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, topBand);
+        ctx.lineTo(cx, h - 18);
+        ctx.stroke();
+
+        [
+          { y: b1.y0 + b1.bh - ((p.vm + 95) / 135) * b1.bh, col: colors.ap },
+          { y: b2.y0 + b2.bh - ((p.ecg + 0.35) / 1.65) * b2.bh, col: colors.ecg },
+          { y: b3.y0 + b3.bh - (p.tension * 0.86 + 0.06) * b3.bh, col: colors.tension }
+        ].forEach(d => {
+          ctx.fillStyle = d.col;
+          ctx.beginPath();
+          ctx.arc(cx, d.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      }
+
+      // Mise à jour UI & texte
+      function updateUI(p) {
+        timeScrubber.value = Math.round(p.t);
+        timeDisplay.textContent = Math.round(p.t) + " ms";
+        valVm.textContent = (p.vm >= 0 ? "+" : "") + Math.round(p.vm) + " mV";
+        valEcg.textContent = (p.ecg >= 0 ? "+" : "") + p.ecg.toFixed(2) + " mV";
+        valCa.textContent = Math.round(p.ca * 100) + "%";
+        valTension.textContent = Math.round(p.tension * 100) + "%";
+
+        phaseButtons.forEach(btn => btn.classList.toggle("active", Number(btn.dataset.phase) === p.phase));
+        ecgButtons.forEach(btn => {
+          const t = Number(btn.dataset.t);
+          const match = (t === 100 && p.ecgEvent === "p") || (t === 160 && p.ecgEvent === "pr") ||
+                        (t === 214 && p.ecgEvent === "qrs") || (t === 325 && p.ecgEvent === "st") ||
+                        (t === 465 && p.ecgEvent === "t") || (t === 680 && p.ecgEvent === "diastole");
+          btn.classList.toggle("active", match);
+        });
+
+        chipNaK.classList.toggle("active-pump", p.channels.naK > 0.6);
+        chipSERCA.classList.toggle("active-pump", p.channels.serca > 0.6);
+        chipPMCA.classList.toggle("active-pump", p.channels.pmca > 0.6);
+        chipNCX.classList.toggle("active-ca", p.channels.ncx > 0.6);
+
+        const infos = {
+          0: {
+            title: "Phase 0 — Dépolarisation rapide (Complexe QRS)",
+            text: "Ouverture massive des canaux Na⁺ (I_Na) : le Na⁺ entre brutalement, faisant passer Vm de −90 à +30 mV. L'onde se propage de l'endocarde vers l'épicarde : le vecteur dipôle pointe vers l'électrode (+) DII → QRS positif. Le délai électromécanique (EMD ~36 ms) explique pourquoi la contraction démarre juste après.",
+            meta: "Dominant: I_Na (entrant) | ECG: QRS | Bruit: juste avant B1"
+          },
+          1: {
+            title: "Phase 1 — Repolarisation précoce (Fin QRS / Jonction J)",
+            text: "Inactivation rapide de I_Na et brève sortie de K⁺ (I_to), abaissant transitoirement le potentiel vers 0 mV avant l'ouverture soutenue des canaux calciques.",
+            meta: "Dominant: I_to (sortant) | ECG: jonction J | Mécanique: début montée [Ca²⁺]"
+          },
+          2: {
+            title: "Phase 2 — Plateau calcique (Segment ST & Systole)",
+            text: "L'entrée de Ca²⁺ (I_Ca,L) équilibre la sortie de K⁺. Le Ca²⁺ entrant déclenche le relargage de Ca²⁺ par le RS via RyR2 (CICR) : le Ca²⁺ se lie à la Troponine C, libérant les ponts actine-myosine pour le pic de tension (systole). Tout le ventricule est dépolarisé → segment ST isoélectrique.",
+            meta: "Dominants: I_Ca,L + RyR2 (CICR) | ECG: ST plat | Mécanique: Systole maximale"
+          },
+          3: {
+            title: "Phase 3 — Repolarisation rapide (Onde T & Début relaxation)",
+            text: "Sortie massive de K⁺ (I_Kr/I_Ks) qui ramène Vm vers −90 mV. La repolarisation se propage de l'épicarde vers l'endocarde (sens inverse), ce qui produit une onde T positive en DII. SERCA2a, NCX et PMCA pompent activement le Ca²⁺ hors du cytosol pour initier la relaxation.",
+            meta: "Dominants: I_Kr/I_Ks, SERCA2a, NCX, PMCA | ECG: Onde T | Bruit: B2 à la fin"
+          },
+          4: {
+            title: "Phase 4 — Potentiel de repos & Diastole",
+            text: "I_K1 maintient Vm à −90 mV. La pompe Na⁺/K⁺ ATPase restaure activement les gradients (3 Na⁺ sortis / 2 K⁺ entrés) pendant que SERCA2a, NCX et PMCA terminent l'évacuation du Ca²⁺ pour un relâchement complet du sarcomère. Pendant l'onde P, les oreillettes se dépolarisent en amont du ventricule.",
+            meta: "Acteurs: I_K1, Na⁺/K⁺ ATPase, SERCA2a, NCX, PMCA | ECG: Onde P / PR / isoélectrique"
+          }
+        };
+
+        const info = infos[p.phase];
+        explainTitle.textContent = info.title;
+        explainMechBadge.textContent = p.mechState;
+        explainText.textContent = info.text;
+        explainMeta.textContent = info.meta;
+      }
+
+      // Contrôles
+      playPauseBtn.addEventListener("click", () => {
+        isPlaying = !isPlaying;
+        playPauseBtn.textContent = isPlaying ? "Pause" : "Lecture";
+        playPauseBtn.classList.toggle("active", isPlaying);
+        lastFrameTs = performance.now();
+      });
+
+      stepBackBtn.addEventListener("click", () => {
+        isPlaying = false;
+        playPauseBtn.textContent = "Lecture";
+        playPauseBtn.classList.remove("active");
+        currentTime = (currentTime - 1 + CYCLE_MS) % CYCLE_MS;
+        drawFrame();
+      });
+
+      stepFwdBtn.addEventListener("click", () => {
+        isPlaying = false;
+        playPauseBtn.textContent = "Lecture";
+        playPauseBtn.classList.remove("active");
+        currentTime = (currentTime + 1) % CYCLE_MS;
+        drawFrame();
+      });
+
+      speedSlider.addEventListener("input", () => {
+        speed = parseFloat(speedSlider.value);
+        speedValue.textContent = speed.toFixed(2).replace(".", ",") + "×";
+      });
+
+      filterButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeFilter = btn.dataset.filter;
+          filterButtons.forEach(b => b.classList.toggle("active", b === btn));
+          drawFrame();
+        });
+      });
+
+      phaseButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const targets = { 0: 214, 1: 232, 2: 325, 3: 465, 4: 660 };
+          currentTime = targets[Number(btn.dataset.phase)];
+          drawFrame();
+        });
+      });
+
+      ecgButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentTime = Number(btn.dataset.t);
+          drawFrame();
+        });
+      });
+
+      timeScrubber.addEventListener("input", () => {
+        currentTime = parseFloat(timeScrubber.value);
+        drawFrame();
+      });
+
+      function scrubFromEvent(e) {
+        const rect = chartsCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const x = clientX - rect.left;
+        const padL = 56;
+        const padR = 18;
+        const ratio = clamp((x - padL) / (rect.width - padL - padR), 0, 1);
+        currentTime = ratio * CYCLE_MS;
+        drawFrame();
+      }
+
+      chartsCanvas.addEventListener("mousedown", e => { isDraggingChart = true; scrubFromEvent(e); });
+      window.addEventListener("mousemove", e => { if (isDraggingChart) scrubFromEvent(e); });
+      window.addEventListener("mouseup", () => { isDraggingChart = false; });
+      chartsCanvas.addEventListener("touchstart", e => { isDraggingChart = true; scrubFromEvent(e); }, { passive: true });
+      chartsCanvas.addEventListener("touchmove", e => { if (isDraggingChart) scrubFromEvent(e); }, { passive: true });
+      window.addEventListener("touchend", () => { isDraggingChart = false; });
+
+      window.addEventListener("resize", drawFrame);
+
+      function drawFrame() {
+        const p = getPhysiology(currentTime);
+        renderCell(p);
+        renderTissue(p);
+        renderCharts(p);
+        updateUI(p);
+      }
+
+      function loop(now) {
+        const dt = now - lastFrameTs;
+        lastFrameTs = now;
+        if (isPlaying && !isDraggingChart) {
+          currentTime = (currentTime + dt * speed) % CYCLE_MS;
+        }
+        drawFrame();
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        lastFrameTs = performance.now();
+        speedValue.textContent = speed.toFixed(2).replace(".", ",") + "×";
+        drawFrame();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
